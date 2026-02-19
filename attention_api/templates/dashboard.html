@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8" />
+    <title>Dikkat Takibi Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 20px; }
+        h1 { color: #333; }
+        canvas { background: white; border: 1px solid #ccc; padding: 10px; margin-bottom: 20px; }
+        table { width: 100%; border-collapse: collapse; background: white; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+        th { background-color: #007bff; color: white; }
+        tr:nth-child(even) { background-color: #f9f9f9; }
+        .btn-container { margin: 20px 0; }
+        button { margin-right: 10px; padding: 8px 16px; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <h1>📊 Dikkat Takip Dashboard</h1>
+
+    <div class="btn-container">
+        <a href="/api/attention/export/excel" target="_blank"><button>Excel Olarak İndir</button></a>
+        <a href="/api/attention/export/pdf" target="_blank"><button>PDF Olarak İndir</button></a>
+    </div>
+
+    <!-- Grafikler -->
+    <canvas id="attentionChart" width="400" height="150"></canvas>
+    <canvas id="blinkChart" width="400" height="150"></canvas>
+
+    <!-- Tablo -->
+    <table id="data-table">
+        <thead>
+            <tr>
+                <th>Zaman</th>
+                <th>Göz Kırpma</th>
+                <th>Dikkat</th>
+                <th>Göz Durumu</th>
+                <th>Bakış Yönü</th>
+            </tr>
+        </thead>
+        <tbody id="table-body">
+            <!-- JS ile veri buraya gelecek -->
+        </tbody>
+    </table>
+
+    <script>
+        let attentionChart, blinkChart;
+
+        async function fetchLogs() {
+            try {
+                const response = await fetch('/api/attention/logs');
+                const logs = await response.json();
+
+                const labels = [];
+                const attentionData = [];
+                const blinkData = [];
+
+                const tbody = document.getElementById('table-body');
+                tbody.innerHTML = '';
+
+                logs.reverse().forEach(log => {
+                    const time = new Date(log.timestamp).toLocaleTimeString();
+                    labels.push(time);
+                    attentionData.push(log.attention);
+                    blinkData.push(log.blink_count);
+
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${new Date(log.timestamp).toLocaleString()}</td>
+                        <td>${log.blink_count}</td>
+                        <td>${log.attention}</td>
+                        <td>${log.eye_status}</td>
+                        <td>${log.gaze}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                // Grafik güncelleme
+                updateChart(attentionChart, labels, attentionData);
+                updateChart(blinkChart, labels, blinkData);
+
+            } catch (error) {
+                console.error("Veri alınamadı:", error);
+            }
+        }
+
+        function createChart(ctx, label, data) {
+            return new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: label,
+                        data: [],
+                        fill: false,
+                        borderColor: label === 'Dikkat' ? 'green' : 'red',
+                        tension: 0.1
+                    }]
+                }
+            });
+        }
+
+        function updateChart(chart, labels, data) {
+            chart.data.labels = labels;
+            chart.data.datasets[0].data = data;
+            chart.update();
+        }
+
+        // İlk yükleme
+        window.onload = () => {
+            attentionChart = createChart(document.getElementById('attentionChart'), 'Dikkat');
+            blinkChart = createChart(document.getElementById('blinkChart'), 'Göz Kırpma');
+            fetchLogs();
+            setInterval(fetchLogs, 5000);
+        };
+    </script>
+</body>
+</html>
